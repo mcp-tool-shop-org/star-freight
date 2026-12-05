@@ -1,15 +1,14 @@
 # star-freight: how it works
 
-Mapped at 2026-11-11 from commit dc4e6bc by Atlas 1.26.0.
+Mapped at 2026-12-05 from commit 780eb08 by Atlas 1.28.0.
 
 ## What this is
 
 8 parts, mostly Python (207 files), CSS (2), TypeScript (2), Astro (1) and JavaScript (1). Work enters through 5 doors; the busiest is CI, which reaches 2 parts. It publishes to PyPI. It deploys a site to GitHub Pages. People run starfreight.
 
-## What changed since 2026-10-01 (3c9ba45)
+## What changed since 2026-11-11 (dc4e6bc)
 
-- dogfood/scenarios/*.json is now read by src/portlight/engine/dogfood_runner.py.
-- 3 files changed content, across 2 parts.
+Nothing structural changed since 2026-11-11; 2 files changed content.
 
 ## What comes in
 
