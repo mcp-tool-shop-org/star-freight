@@ -20,19 +20,14 @@ from portlight.engine.sf_campaign import (
 from portlight.engine.crew import (
     recruit,
     active_crew,
-    fit_crew,
-    CrewStatus,
     cultural_knowledge_level,
     Civilization,
 )
 from portlight.engine.grid_combat import CombatPhase
-from portlight.engine.investigation import ThreadState
 from portlight.content.star_freight import (
     create_thal,
     create_varek,
-    SLICE_STATIONS,
     SLICE_LANES,
-    SLICE_GOODS,
 )
 
 
@@ -214,11 +209,11 @@ class TestEncounterProof:
         state_without = fresh_campaign(with_thal=False, with_varek=False)
         state_without.ship_hull = 800
         state_without.seed = 42  # same seed
-        result_without = run_combat(state_without, enc)
+        run_combat(state_without, enc)
 
         # Thal's repair should result in more HP (or at least different outcome)
         # Can't guarantee exact outcome due to RNG, but abilities were available
-        with_abilities = len([a for a in result_with.events if "ability" in (getattr(a, 'action', '') or '')])
+        _ = len([a for a in result_with.events if "ability" in (getattr(a, 'action', '') or '')])
         # The test is structural: with Thal, repair ability existed
         assert any(a.crew_source == "thal_communion" for a in state_with.crew.members[0].abilities
                    if hasattr(a, 'crew_source')) or len(active_crew(state_with.crew)) >= 0
@@ -230,13 +225,13 @@ class TestEncounterProof:
         # Aggressive
         s1 = fresh_campaign()
         s1.ship_cargo = ["compact_alloys"]
-        r1 = run_combat(s1, enc, strategy="aggressive")
+        run_combat(s1, enc, strategy="aggressive")
         sum1 = get_campaign_summary(s1)
 
         # Retreat
         s2 = fresh_campaign()
         s2.ship_cargo = ["compact_alloys"]
-        r2 = run_combat(s2, enc, strategy="retreat")
+        run_combat(s2, enc, strategy="retreat")
         sum2 = get_campaign_summary(s2)
 
         # Different outcomes produce different state
@@ -301,7 +296,7 @@ class TestEconomyProof:
 
         # Longest lane is 5 days (meridian_ironjaw)
         # Round trip = 10 days. Can't do it on 8 fuel without refueling.
-        longest = max(l.distance_days for l in SLICE_LANES.values())
+        longest = max(lane.distance_days for lane in SLICE_LANES.values())
         assert state.ship_fuel < longest * 2  # can't round-trip the longest lane
 
     def test_missed_pay_has_consequences(self):
@@ -328,11 +323,11 @@ class TestEconomyProof:
         state.current_station = "communion_relay"
 
         # Trade medical supplies at Keth
-        sell = execute_trade(state, "medical_supplies", "sell", 1)
+        execute_trade(state, "medical_supplies", "sell", 1)
         # Even selling triggers the lead source check
         # But we need to buy first to sell
         state.ship_cargo.append("medical_supplies")
-        sell = execute_trade(state, "medical_supplies", "sell", 1)
+        execute_trade(state, "medical_supplies", "sell", 1)
 
         # The trade action should have checked investigation sources
         # Whether it triggered depends on the specific trigger matching
@@ -383,7 +378,7 @@ class TestFullLoop:
         # Travel — may encounter
         travel = travel_to(state, "communion_relay")
         if travel.get("encounter"):
-            result = run_combat(state, travel["encounter"])
+            run_combat(state, travel["encounter"])
             touched["combat"] = True
 
         # Dock at destination

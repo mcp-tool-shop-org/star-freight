@@ -1,6 +1,5 @@
 """Dogfood runner tests — verify scenario loading and execution."""
 
-import json
 from pathlib import Path
 
 from portlight.engine.dogfood_runner import (

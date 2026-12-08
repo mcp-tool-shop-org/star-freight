@@ -21,9 +21,6 @@ from portlight.engine.crew import (
     recruit,
     dismiss,
     active_crew,
-    fit_crew,
-    crew_by_role,
-    crew_by_civ,
     MAX_CREW,
     # Ship binding
     get_ship_abilities,
@@ -360,7 +357,7 @@ class TestInjury:
         # Advance to within 3 days of recovery
         for _ in range(2):
             recover_day(dax)
-        event = recover_day(dax)  # Should hit recovering transition
+        recover_day(dax)  # Should hit recovering transition
         assert dax.status == CrewStatus.RECOVERING
 
 
@@ -420,13 +417,13 @@ class TestPay:
     def test_paid_improves_morale(self):
         roster = make_roster_with_dax()
         old_morale = roster.members[0].morale
-        results = apply_pay_result(roster, paid=True)
+        apply_pay_result(roster, paid=True)
         assert roster.members[0].morale == old_morale + 2
 
     def test_missed_pay_tanks_morale(self):
         roster = make_roster_with_dax()
         old_morale = roster.members[0].morale
-        results = apply_pay_result(roster, paid=False)
+        apply_pay_result(roster, paid=False)
         assert roster.members[0].morale == old_morale - 8
 
 

@@ -19,7 +19,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Callable
 import random as _random
 
 
@@ -300,7 +299,6 @@ def action_move(state: CombatState, combatant_id: str, target: Pos) -> CombatEve
     if target not in get_valid_moves(state, combatant_id):
         return None
 
-    old_pos = c.pos
     c.pos = target
     c.actions_remaining -= 1
 

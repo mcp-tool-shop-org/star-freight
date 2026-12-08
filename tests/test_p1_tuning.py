@@ -7,7 +7,6 @@ Wave 3 confirmation run.
 
 from __future__ import annotations
 
-import random
 
 import pytest
 
@@ -16,7 +15,6 @@ from portlight.engine.sf_campaign import (
     _demand_premium,
     _DEMAND_PREMIUMS,
     execute_trade,
-    run_combat,
 )
 from portlight.engine.playtest import (
     CaptainPosture,
@@ -31,7 +29,7 @@ from portlight.engine.grid_combat import (
     action_attack, get_valid_targets, action_defend,
     enemy_act, resolve_combat,
 )
-from portlight.content.star_freight import SLICE_STATIONS, SLICE_GOODS
+from portlight.content.star_freight import SLICE_STATIONS
 
 
 # =========================================================================

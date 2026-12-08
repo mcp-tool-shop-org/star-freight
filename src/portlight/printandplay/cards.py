@@ -22,17 +22,14 @@ from portlight.printandplay.assets import (
     CARD_PADDING,
     CARD_W,
     COMPACT_CARD_H,
-    CREDITS_COLOR,
     FONT_BODY,
     FONT_SMALL,
     FONT_SUBHEADING,
     FONT_TINY,
-    HEAT_COLOR,
     INK,
     LIGHT_GRAY,
     MEDIUM_GRAY,
     SECTOR_COLORS,
-    STANDING_COLOR,
     WHITE,
 )
 

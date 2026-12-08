@@ -15,9 +15,13 @@ on:
     paths:
       - "src/**"
       - "tests/**"
+      - "dogfood/**"
+      - "fuzz/**"
       - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/**"
       - "atlas/**"
+      - "CONTRIBUTING.md"
       - "site/package.json"
       - "site/package-lock.json"
       - "site/astro.config.mjs"
@@ -34,9 +38,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
+permissions: {}
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
@@ -45,61 +54,72 @@ jobs:
       # on a pull request or a push to the default branch.
       COVERAGE_LEG: ${{ matrix.python-version == '3.12' && (github.event_name == 'pull_request' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+      - name: Set up uv and Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
+          enable-cache: true
 
       # Atlas requires Node 22 or later, and one cell is enough, so the check
       # runs on the Python 3.12 cell only.
-      - name: Set up Node for the Atlas check
+      - name: Set up Node for Atlas and site audit
         if: matrix.python-version == '3.12'
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
 
       - name: Atlas check
         if: matrix.python-version == '3.12'
+        env:
+          npm_config_ignore_scripts: "true"
         run: npx --yes @dogfood-lab/atlas@1.28.0 check
 
-      - name: Install dependencies
+      - name: Install locked dependencies
+        run: uv sync --frozen --extra dev --extra tui
+
+      - name: Ruff lint
+        run: uv run --frozen ruff check src/ tests/ dogfood/ fuzz/
+
+      - name: Dependency audit (Python OSV)
+        if: matrix.python-version == '3.12'
+        run: uv run --frozen pip-audit -s osv --skip-editable
+
+      - name: Dependency audit (site npm)
+        if: matrix.python-version == '3.12'
+        working-directory: site
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev,tui]"
+          npm ci --ignore-scripts
+          npm audit --omit=dev --audit-level=high
 
       # SKILL item 7: a full-suite re-run is a rig ritual, not a CI shape. On 3.12
       # the coverage step below runs THIS EXACT SUITE again, so running it plain
       # here too was 2.8 min of pure duplication every push. 3.11 still runs it.
-      - name: Run tests
+      - name: Run tests (strict warnings)
         if: matrix.python-version != '3.12'
         run: |
-          python -m pytest tests/ -x -q --ignore=tests/test_tui_voyage_legacy.py
+          uv run --frozen pytest tests/ -x -q -W error --ignore=tests/test_tui_voyage_legacy.py
 
       # COVERAGE_CORE=sysmon puts coverage.py on PEP 669 sys.monitoring, which
-      # 3.12 supports. Measured 2026-09-07 (run 34122830821): this step took
-      # 31.3 min against 2.8 min for the same suite uninstrumented - an 11x
-      # tracing tax that made one job 35 of this workflow's 39 billable minutes.
-      # No --cov-branch here and no --cov-fail-under, so the faster core changes
-      # cost, not verdicts. Ignored outright by coverage < 7.4.
-      - name: Run tests with coverage (3.12 only)
+      # 3.12 supports.
+      - name: Run tests with coverage (3.12 only, strict warnings)
         id: tests
         if: matrix.python-version == '3.12'
         env:
           COVERAGE_CORE: sysmon
         run: |
-          python -m pytest tests/ --cov=src/portlight --cov-report=xml --ignore=tests/test_tui_voyage_legacy.py --junitxml=junit.xml
+          uv run --frozen pytest tests/ -W error --cov=src/portlight --cov-report=xml --ignore=tests/test_tui_voyage_legacy.py --junitxml=junit.xml
 
       # The codecov job below uploads what these two steps save; this job
-      # never holds an OIDC token. Coverage is saved when the tests passed,
-      # and test results whenever they ran, failures included, because a
-      # failing test is what that report exists to show. A save step with no
-      # file to save fails the job. overwrite lets a re-run of this job
-      # replace the artifact its earlier attempt saved.
+      # never holds an OIDC token.
       - name: Save coverage for Codecov
         if: ${{ env.COVERAGE_LEG == 'true' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: codecov-coverage
           path: coverage.xml
@@ -109,7 +129,7 @@ jobs:
 
       - name: Save test results for Codecov
         if: ${{ !cancelled() && env.COVERAGE_LEG == 'true' && steps.tests.outcome != 'skipped' }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: codecov-test-results
           path: junit.xml
@@ -119,17 +139,12 @@ jobs:
 
       - name: Maritime term guard
         run: |
-          python -m pytest tests/test_maritime_guard.py -v
+          uv run --frozen pytest tests/test_maritime_guard.py -v -W error
 
   codecov:
     # Uploads what the test job saved, from a job of its own, so the OIDC
     # token that signs in to Codecov never exists beside the install and the
-    # tests. The checkout, which keeps no token, is there only so Codecov can
-    # match report paths to files: the job installs nothing and runs none of
-    # the repository's code. It runs whenever the test job ran, failures
-    # included, so failing tests still reach Codecov, and only on the events
-    # that collect coverage. A run the concurrency group cancels uploads
-    # nothing, and each run reads only its own artifacts.
+    # tests.
     needs: test
     if: ${{ !cancelled() && needs.test.result != 'cancelled' && needs.test.result != 'skipped' && (github.event_name == 'pull_request' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
     runs-on: ubuntu-latest
@@ -138,30 +153,22 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Each artifact unpacks where the test job wrote its files. A pattern
-      # that matches nothing, unlike a name, does not fail: a failing test
-      # run saves test results and no coverage.
       - name: Download coverage
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: codecov-coverage
           path: .
 
       - name: Download test results
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: codecov-test-results
           path: .
 
-      # After a passing test job both artifacts exist, so each upload runs,
-      # and fails the job if its files are missing; after a failing one each
-      # runs when its files arrived. Both sign in with OIDC, fail the job when
-      # Codecov refuses the report, and run the Codecov CLI at a fixed version
-      # rather than whichever is newest.
       - name: Upload coverage to Codecov
         if: ${{ needs.test.result == 'success' || hashFiles('coverage.xml') != '' }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

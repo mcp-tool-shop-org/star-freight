@@ -56,12 +56,10 @@ def generate(output: Path | None = None) -> Path:
         stations = SF_STATIONS
         lanes = SF_LANES
         goods = SF_GOODS
-        use_star_freight = True
     except ImportError:
         from portlight.content.ports import PORTS as stations
         from portlight.content.routes import ROUTES as lanes
         from portlight.content.goods import GOODS as goods
-        use_star_freight = False
 
     # Contracts  -- try Star Freight, fall back to Portlight
     try:

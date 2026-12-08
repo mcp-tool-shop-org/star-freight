@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING
 
 from rich.panel import Panel
 from rich.text import Text
-from textual.containers import Horizontal
 from textual.widget import Widget
 from textual.widgets import Footer, Static
 
@@ -58,7 +57,7 @@ class CaptainBar(Widget):
 
     def refresh_status(self) -> None:
         from portlight.app.tui.theme import render_mini_bar, credits_display
-        from portlight.engine.crew import active_crew, fit_crew, calculate_crew_pay
+        from portlight.engine.crew import active_crew, fit_crew
 
         line1 = self.query_one("#captain-line1", Static)
         line2 = self.query_one("#captain-line2", Static)

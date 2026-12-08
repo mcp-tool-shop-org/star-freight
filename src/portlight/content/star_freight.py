@@ -24,10 +24,6 @@ from portlight.engine.crew import (
     CrewRole,
     Civilization,
     LoyaltyTier,
-    CrewStatus,
-)
-from portlight.engine.cultural_knowledge import (
-    KethSeason,
 )
 
 

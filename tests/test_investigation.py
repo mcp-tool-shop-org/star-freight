@@ -17,10 +17,7 @@ from portlight.engine.investigation import (
     # Types
     EvidenceGrade,
     Fragment,
-    SourceType,
-    LeadSource,
     ThreadState,
-    InvestigationThread,
     InvestigationState,
     # Core operations
     discover_fragment,
