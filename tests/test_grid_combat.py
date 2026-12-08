@@ -14,20 +14,14 @@ Within the fight:
 
 from portlight.engine.grid_combat import (
     # Core types
-    Pos, Tile, TileType, Team, Combatant, CombatAbility,
-    CombatState, CombatPhase, CombatEvent, CombatResult,
-    # Grid
-    GRID_WIDTH, GRID_HEIGHT,
-    line_of_sight, tile_at, combatant_at, in_cover, in_nebula,
-    # Setup
-    init_combat,
+    Pos, TileType, Team, Combatant, CombatAbility,
+    CombatPhase, GRID_WIDTH, GRID_HEIGHT,
+    line_of_sight, in_cover, init_combat,
     # Actions
     get_valid_moves, action_move,
     get_valid_targets, action_attack,
     action_defend, action_retreat,
     get_available_abilities, action_ability,
-    RETREAT_TURNS_REQUIRED,
-    # Turn management
     start_turn, end_turn,
     # AI
     enemy_act,
@@ -187,7 +181,6 @@ class TestActions:
         state = init_combat([player], [enemy], seed=1)  # seed that hits
         start_turn(state)
 
-        hp_before = state.combatants["pirate_1"].hp
         event = action_attack(state, "player_ship", "pirate_1")
         assert event is not None
         # Either hit or miss, both are valid (rng-dependent)
@@ -344,7 +337,7 @@ class TestEnemyAI:
         start_turn(state)
 
         old_pos = state.combatants["pirate_1"].pos
-        events = enemy_act(state, "pirate_1")
+        enemy_act(state, "pirate_1")
         new_pos = state.combatants["pirate_1"].pos
         # Should have moved closer
         assert new_pos.distance_to(player.pos) < old_pos.distance_to(player.pos)

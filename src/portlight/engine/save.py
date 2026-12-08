@@ -83,6 +83,30 @@ def save_filename(slot: str = DEFAULT_SLOT) -> str:
     return f"{safe}.json"
 
 
+def _as_dict(val: object, field_name: str = "section") -> dict:
+    if not isinstance(val, dict):
+        raise TypeError(f"Expected dict for '{field_name}', got {type(val).__name__}")
+    return val
+
+
+def _as_list(val: object, field_name: str = "items") -> list:
+    if not isinstance(val, list):
+        raise TypeError(f"Expected list for '{field_name}', got {type(val).__name__}")
+    return val
+
+
+def _as_int(val: object, field_name: str = "value") -> int:
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise TypeError(f"Expected int for '{field_name}', got {type(val).__name__}")
+    return val
+
+
+def _opt_dict(container: dict, key: str) -> dict:
+    if key not in container:
+        return {}
+    return _as_dict(container[key], key)
+
+
 # ---------------------------------------------------------------------------
 # Save migration chain
 # ---------------------------------------------------------------------------
@@ -116,17 +140,17 @@ def _migrate_v1_to_v2(data: dict) -> dict:
 
 def _migrate_v2_to_v3(data: dict) -> dict:
     """v2 -> v3: Add North Atlantic and South Seas regions to reputation state."""
-    captain = data.get("captain", {})
-    standing = captain.get("standing", {})
+    captain = _opt_dict(data, "captain")
+    standing = _opt_dict(captain, "standing")
 
     # Add new regions to regional_standing
-    rs = standing.get("regional_standing", {})
+    rs = _opt_dict(standing, "regional_standing")
     rs.setdefault("North Atlantic", 0)
     rs.setdefault("South Seas", 0)
     standing["regional_standing"] = rs
 
     # Add new regions to customs_heat
-    ch = standing.get("customs_heat", {})
+    ch = _opt_dict(standing, "customs_heat")
     ch.setdefault("North Atlantic", 0)
     ch.setdefault("South Seas", 0)
     standing["customs_heat"] = ch
@@ -153,8 +177,8 @@ def _migrate_v3_to_v4(data: dict) -> dict:
 # Ordered migration functions: (from_version, to_version, migrator)
 def _migrate_v4_to_v5(data: dict) -> dict:
     """v4 -> v5: Add underworld standing and pirate state."""
-    captain = data.get("captain", {})
-    standing = captain.get("standing", {})
+    captain = _opt_dict(data, "captain")
+    standing = _opt_dict(captain, "standing")
     standing.setdefault("underworld_standing", {})
     standing.setdefault("underworld_heat", 0)
     captain["standing"] = standing
@@ -166,58 +190,63 @@ def _migrate_v4_to_v5(data: dict) -> dict:
 
 def _migrate_v5_to_v6(data: dict) -> dict:
     """v5 -> v6: Add armor, melee weapons, weapon upgrades to combat gear. Add ship upgrades."""
-    captain = data.get("captain", {})
-    gear = captain.get("combat_gear", {})
+    captain = _opt_dict(data, "captain")
+    gear = _opt_dict(captain, "combat_gear")
     gear.setdefault("armor", None)
     gear.setdefault("melee_weapon", None)
     gear.setdefault("weapon_upgrades", {})
     captain["combat_gear"] = gear
     ship = captain.get("ship")
-    if ship:
-        ship.setdefault("upgrades", [])
+    if ship is not None:
+        _as_dict(ship, "captain.ship").setdefault("upgrades", [])
     data["version"] = 6
     return data
 
 
 def _migrate_v6_to_v7(data: dict) -> dict:
     """v6 -> v7: Evolve ship upgrades from list[str] to list[dict] with upgrade_slots."""
-    captain = data.get("captain", {})
+    captain = _opt_dict(data, "captain")
     ship = captain.get("ship")
-    if ship:
-        old_upgrades = ship.get("upgrades", [])
+    if ship is not None:
+        ship_d = _as_dict(ship, "captain.ship")
+        old_upgrades = _as_list(ship_d.get("upgrades", []), "ship.upgrades")
         if old_upgrades and isinstance(old_upgrades[0], str):
-            ship["upgrades"] = [
+            ship_d["upgrades"] = [
                 {"upgrade_id": uid, "installed_day": 0} for uid in old_upgrades
             ]
-        ship.setdefault("upgrade_slots", 2)
+        ship_d.setdefault("upgrade_slots", 2)
     data["version"] = 7
     return data
 
 
 def _migrate_v7_to_v8(data: dict) -> dict:
     """v7 -> v8: Add fleet to captain."""
-    captain = data.get("captain", {})
+    captain = _opt_dict(data, "captain")
     captain.setdefault("fleet", [])
+    data["captain"] = captain
     data["version"] = 8
     return data
 
 
 def _migrate_v8_to_v9(data: dict) -> dict:
     """v8 -> v9: Add crew roster to ships."""
-    captain = data.get("captain", {})
+    captain = _opt_dict(data, "captain")
     ship = captain.get("ship")
-    if ship:
-        crew_count = ship.get("crew", 0)
-        ship.setdefault("roster", {
+    if ship is not None:
+        ship_d = _as_dict(ship, "captain.ship")
+        crew_count = ship_d.get("crew", 0)
+        ship_d.setdefault("roster", {
             "sailors": crew_count, "gunners": 0, "navigators": 0,
             "surgeons": 0, "marines": 0, "quartermasters": 0,
         })
     # Also add roster to fleet ships
-    for owned in captain.get("fleet", []):
-        fleet_ship = owned.get("ship", {})
-        if fleet_ship:
-            fc = fleet_ship.get("crew", 0)
-            fleet_ship.setdefault("roster", {
+    for owned in _as_list(captain.get("fleet", []), "captain.fleet"):
+        owned_d = _as_dict(owned, "captain.fleet[]")
+        fleet_ship = owned_d.get("ship")
+        if fleet_ship is not None:
+            fs_d = _as_dict(fleet_ship, "fleet.ship")
+            fc = fs_d.get("crew", 0)
+            fs_d.setdefault("roster", {
                 "sailors": fc, "gunners": 0, "navigators": 0,
                 "surgeons": 0, "marines": 0, "quartermasters": 0,
             })
@@ -239,14 +268,15 @@ _MIGRATIONS = [
 
 def _migrate_v9_to_v10(data: dict) -> dict:
     """v9 -> v10: Add morale to ships."""
-    captain = data.get("captain", {})
+    captain = _opt_dict(data, "captain")
     ship = captain.get("ship")
-    if ship:
-        ship.setdefault("morale", 50)
-    for owned in captain.get("fleet", []):
-        fleet_ship = owned.get("ship", {})
-        if fleet_ship:
-            fleet_ship.setdefault("morale", 50)
+    if ship is not None:
+        _as_dict(ship, "captain.ship").setdefault("morale", 50)
+    for owned in _as_list(captain.get("fleet", []), "captain.fleet"):
+        owned_d = _as_dict(owned, "captain.fleet[]")
+        fleet_ship = owned_d.get("ship")
+        if fleet_ship is not None:
+            _as_dict(fleet_ship, "fleet.ship").setdefault("morale", 50)
     data["version"] = 10
     return data
 
@@ -257,14 +287,15 @@ _MIGRATIONS.append((9, 10, _migrate_v9_to_v10))
 
 def _migrate_v10_to_v11(data: dict) -> dict:
     """v10 -> v11: Add officers to ships."""
-    captain = data.get("captain", {})
+    captain = _opt_dict(data, "captain")
     ship = captain.get("ship")
-    if ship:
-        ship.setdefault("officers", [])
-    for owned in captain.get("fleet", []):
-        fleet_ship = owned.get("ship", {})
-        if fleet_ship:
-            fleet_ship.setdefault("officers", [])
+    if ship is not None:
+        _as_dict(ship, "captain.ship").setdefault("officers", [])
+    for owned in _as_list(captain.get("fleet", []), "captain.fleet"):
+        owned_d = _as_dict(owned, "captain.fleet[]")
+        fleet_ship = owned_d.get("ship")
+        if fleet_ship is not None:
+            _as_dict(fleet_ship, "fleet.ship").setdefault("officers", [])
     data["version"] = 11
     return data
 
@@ -275,16 +306,18 @@ _MIGRATIONS.append((10, 11, _migrate_v10_to_v11))
 def _migrate_v11_to_v12(data: dict) -> dict:
     """v11 -> v12: Add recent_events to voyage, breach tracking, bounty fields."""
     voyage = data.get("voyage")
-    if voyage and isinstance(voyage, dict):
-        voyage.setdefault("recent_events", [])
+    if voyage is not None:
+        _as_dict(voyage, "voyage").setdefault("recent_events", [])
     # Future phases will add more fields here with safe defaults
-    captain = data.get("captain", {})
+    captain = _opt_dict(data, "captain")
     captain.setdefault("breach_records", [])
     captain.setdefault("wanted_level", 0)
     captain.setdefault("deferred_fees", [])
     captain.setdefault("active_bounties", [])
-    pirates = data.get("pirates", {})
+    data["captain"] = captain
+    pirates = _opt_dict(data, "pirates")
     pirates.setdefault("bounty_board", [])
+    data["pirates"] = pirates
     data["version"] = 12
     return data
 
@@ -297,7 +330,12 @@ def migrate_save(data: dict) -> dict:
 
     Returns migrated data dict. Raises ValueError if version is unsupported.
     """
+    _as_dict(data, "save")
     version = data.get("version", 1)
+    if isinstance(version, bool) or not isinstance(version, int):
+        raise ValueError(f"Invalid save file version: {version!r}")
+    if version < 1:
+        raise ValueError(f"Unsupported save file version: {version}")
     if version == CURRENT_SAVE_VERSION:
         return data
     if version > CURRENT_SAVE_VERSION:
@@ -354,26 +392,30 @@ def _ship_to_dict(ship: Ship) -> dict:
 
 
 def _ship_from_dict(d: dict) -> Ship:
+    d = dict(_as_dict(d, "ship"))
     # Derive cannons/maneuver from template if not in save data (migration)
     if "cannons" not in d or "maneuver" not in d:
         from portlight.content.ships import SHIPS
-        template = SHIPS.get(d.get("template_id", ""))
+        tpl_id = d.get("template_id", "")
+        template = SHIPS.get(tpl_id) if isinstance(tpl_id, str) else None
         d.setdefault("cannons", template.cannons if template else 0)
         d.setdefault("maneuver", template.maneuver if template else 0.5)
     # Deserialize upgrades from dicts to InstalledUpgrade objects
-    raw_upgrades = d.pop("upgrades", [])
+    raw_upgrades = _as_list(d.pop("upgrades", []), "ship.upgrades")
     upgrades = []
     for item in raw_upgrades:
         if isinstance(item, dict):
             upgrades.append(InstalledUpgrade(**item))
         elif isinstance(item, str):
             upgrades.append(InstalledUpgrade(upgrade_id=item, installed_day=0))
+        else:
+            raise TypeError(f"Invalid upgrade entry: {type(item).__name__}")
     d["upgrades"] = upgrades
     d.setdefault("upgrade_slots", 2)
     # Deserialize roster
     raw_roster = d.pop("roster", None)
-    if raw_roster and isinstance(raw_roster, dict):
-        roster = CrewRoster(**raw_roster)
+    if raw_roster is not None:
+        roster = CrewRoster(**_as_dict(raw_roster, "ship.roster"))
     else:
         # Legacy: create roster with all current crew as sailors
         roster = CrewRoster(sailors=d.get("crew", 0))
@@ -381,19 +423,20 @@ def _ship_from_dict(d: dict) -> Ship:
     d.setdefault("morale", 50)
     # Deserialize officers
     from portlight.engine.models import CrewRole, Officer
-    raw_officers = d.pop("officers", [])
+    raw_officers = _as_list(d.pop("officers", []), "ship.officers")
     officers = []
     for o in raw_officers:
+        o_d = _as_dict(o, "ship.officers[]")
         try:
-            role = CrewRole(o.get("role", "sailor"))
+            role = CrewRole(o_d.get("role", "sailor"))
         except ValueError:
             role = CrewRole.SAILOR
         officers.append(Officer(
-            name=o.get("name", "Unknown"),
+            name=o_d.get("name", "Unknown"),
             role=role,
-            experience=o.get("experience", 0),
-            origin_port=o.get("origin_port", ""),
-            trait=o.get("trait", ""),
+            experience=o_d.get("experience", 0),
+            origin_port=o_d.get("origin_port", ""),
+            trait=o_d.get("trait", ""),
         ))
     d["officers"] = officers
     return Ship(**d)
@@ -413,7 +456,7 @@ def _incident_to_dict(inc: ReputationIncident) -> dict:
 
 
 def _incident_from_dict(d: dict) -> ReputationIncident:
-    return ReputationIncident(**d)
+    return ReputationIncident(**_as_dict(d, "incident"))
 
 
 def _reputation_to_dict(rep: ReputationState) -> dict:
@@ -429,19 +472,20 @@ def _reputation_to_dict(rep: ReputationState) -> dict:
 
 
 def _reputation_from_dict(d: dict) -> ReputationState:
-    incidents = [_incident_from_dict(i) for i in d.get("recent_incidents", [])]
+    _as_dict(d, "standing")
+    incidents = [_incident_from_dict(i) for i in _as_list(d.get("recent_incidents", []), "standing.recent_incidents")]
     # Ensure all 5 regions exist (migration from 3-region saves)
     default_standing = {"Mediterranean": 0, "North Atlantic": 0, "West Africa": 0, "East Indies": 0, "South Seas": 0}
     default_heat = {"Mediterranean": 0, "North Atlantic": 0, "West Africa": 0, "East Indies": 0, "South Seas": 0}
-    standing = {**default_standing, **d.get("regional_standing", {})}
-    heat = {**default_heat, **d.get("customs_heat", {})}
+    standing = {**default_standing, **_as_dict(d.get("regional_standing", {}), "standing.regional_standing")}
+    heat = {**default_heat, **_as_dict(d.get("customs_heat", {}), "standing.customs_heat")}
     return ReputationState(
         regional_standing=standing,
-        port_standing=d.get("port_standing", {}),
+        port_standing=_as_dict(d.get("port_standing", {}), "standing.port_standing"),
         customs_heat=heat,
         commercial_trust=d.get("commercial_trust", 0),
         recent_incidents=incidents,
-        underworld_standing=d.get("underworld_standing", {}),
+        underworld_standing=_as_dict(d.get("underworld_standing", {}), "standing.underworld_standing"),
         underworld_heat=d.get("underworld_heat", 0),
     )
 
@@ -486,9 +530,11 @@ def _provenance_dict_to_save(prov_dict: dict) -> dict:
 
 def _provenance_dict_from_save(data: dict) -> dict:
     """Deserialize weapon provenance from save."""
+    _as_dict(data, "weapon_provenance")
     from portlight.engine.weapon_provenance import WeaponProvenance
     result = {}
     for wid, pd in data.items():
+        _as_dict(pd, f"weapon_provenance.{wid}")
         result[wid] = WeaponProvenance(
             weapon_id=pd.get("weapon_id", wid),
             acquired_port=pd.get("acquired_port", ""),
@@ -504,17 +550,18 @@ def _provenance_dict_from_save(data: dict) -> dict:
 
 
 def _combat_gear_from_dict(d: dict) -> CombatGear:
+    _as_dict(d, "combat_gear")
     return CombatGear(
         firearm=d.get("firearm"),
         firearm_ammo=d.get("firearm_ammo", 0),
-        throwing_weapons=d.get("throwing_weapons", {}),
+        throwing_weapons=_as_dict(d.get("throwing_weapons", {}), "combat_gear.throwing_weapons"),
         mechanical_weapon=d.get("mechanical_weapon"),
         mechanical_ammo=d.get("mechanical_ammo", 0),
         armor=d.get("armor"),
         melee_weapon=d.get("melee_weapon"),
-        weapon_upgrades=d.get("weapon_upgrades", {}),
-        weapon_quality=d.get("weapon_quality", {}),
-        weapon_usage=d.get("weapon_usage", {}),
+        weapon_upgrades=_as_dict(d.get("weapon_upgrades", {}), "combat_gear.weapon_upgrades"),
+        weapon_quality=_as_dict(d.get("weapon_quality", {}), "combat_gear.weapon_quality"),
+        weapon_usage=_as_dict(d.get("weapon_usage", {}), "combat_gear.weapon_usage"),
         weapon_provenance=_provenance_dict_from_save(d.get("weapon_provenance", {})),
     )
 
@@ -529,7 +576,7 @@ def _injury_to_dict(inj: ActiveInjury) -> dict:
 
 
 def _injury_from_dict(d: dict) -> ActiveInjury:
-    return ActiveInjury(**d)
+    return ActiveInjury(**_as_dict(d, "injury"))
 
 
 def _captain_to_dict(captain: Captain) -> dict:
@@ -581,25 +628,28 @@ def _party_to_dict(party_data) -> dict:
 
 def _party_from_dict(d: dict):
     """Deserialize party state. Returns PartyState."""
+    _as_dict(d, "party")
     from portlight.engine.companion_engine import CompanionState, PartyState
     companions = [
         CompanionState(
-            companion_id=c["companion_id"], role_id=c["role_id"],
+            companion_id=_as_dict(c, "party.companions[]")["companion_id"],
+            role_id=c["role_id"],
             morale=c.get("morale", 70), joined_day=c.get("joined_day", 0),
             personality=c.get("personality", "pragmatic"),
         )
-        for c in d.get("companions", [])
+        for c in _as_list(d.get("companions", []), "party.companions")
     ]
     return PartyState(
         companions=companions,
         max_size=d.get("max_size", 2),
-        departed=d.get("departed", []),
+        departed=_as_list(d.get("departed", []), "party.departed"),
     )
 
 
 def _cargo_from_dict(c: dict) -> CargoItem:
+    _as_dict(c, "cargo")
     return CargoItem(
-        good_id=c["good_id"], quantity=c["quantity"],
+        good_id=c["good_id"], quantity=_as_int(c["quantity"], "cargo.quantity"),
         cost_basis=c.get("cost_basis", 0),
         acquired_port=c.get("acquired_port", ""),
         acquired_region=c.get("acquired_region", ""),
@@ -608,30 +658,33 @@ def _cargo_from_dict(c: dict) -> CargoItem:
 
 
 def _captain_from_dict(d: dict) -> Captain:
-    standing = _reputation_from_dict(d["standing"]) if "standing" in d else ReputationState()
-    gear = _combat_gear_from_dict(d["combat_gear"]) if "combat_gear" in d else CombatGear()
-    injuries = [_injury_from_dict(i) for i in d.get("injuries", [])]
+    _as_dict(d, "captain")
+    if not isinstance(d["name"], str):
+        raise TypeError("Expected str for 'captain.name'")
+    standing = _reputation_from_dict(d["standing"]) if "standing" in d and d["standing"] is not None else ReputationState()
+    gear = _combat_gear_from_dict(d["combat_gear"]) if "combat_gear" in d and d["combat_gear"] is not None else CombatGear()
+    injuries = [_injury_from_dict(i) for i in _as_list(d.get("injuries", []), "captain.injuries")]
     return Captain(
         name=d["name"],
         captain_type=d.get("captain_type", "merchant"),
-        silver=d["silver"],
+        silver=_as_int(d["silver"], "captain.silver"),
         reputation=d.get("reputation", 0),
-        ship=_ship_from_dict(d["ship"]) if d.get("ship") else None,
-        cargo=[_cargo_from_dict(c) for c in d.get("cargo", [])],
-        provisions=d["provisions"],
-        day=d["day"],
+        ship=_ship_from_dict(d["ship"]) if d.get("ship") is not None else None,
+        cargo=[_cargo_from_dict(c) for c in _as_list(d.get("cargo", []), "captain.cargo")],
+        provisions=_as_int(d["provisions"], "captain.provisions"),
+        day=_as_int(d["day"], "captain.day"),
         standing=standing,
-        learned_styles=d.get("learned_styles", []),
+        learned_styles=_as_list(d.get("learned_styles", []), "captain.learned_styles"),
         active_style=d.get("active_style"),
         combat_gear=gear,
         injuries=injuries,
-        skills=d.get("skills", {}),
-        party=_party_to_dict(_party_from_dict(d.get("party", {}))) if "party" in d else {"companions": [], "max_size": 2, "departed": []},
-        fleet=[_owned_ship_from_dict(o) for o in d.get("fleet", [])],
-        deferred_fees=d.get("deferred_fees", []),
-        breach_records=d.get("breach_records", []),
+        skills=_as_dict(d.get("skills", {}), "captain.skills"),
+        party=_party_to_dict(_party_from_dict(d["party"])) if "party" in d and d["party"] is not None else {"companions": [], "max_size": 2, "departed": []},
+        fleet=[_owned_ship_from_dict(o) for o in _as_list(d.get("fleet", []), "captain.fleet")],
+        deferred_fees=_as_list(d.get("deferred_fees", []), "captain.deferred_fees"),
+        breach_records=_as_list(d.get("breach_records", []), "captain.breach_records"),
         wanted_level=d.get("wanted_level", 0),
-        active_bounties=d.get("active_bounties", []),
+        active_bounties=_as_list(d.get("active_bounties", []), "captain.active_bounties"),
     )
 
 
@@ -648,10 +701,11 @@ def _owned_ship_to_dict(owned: OwnedShip) -> dict:
 
 
 def _owned_ship_from_dict(d: dict) -> OwnedShip:
+    _as_dict(d, "owned_ship")
     return OwnedShip(
         ship=_ship_from_dict(d["ship"]),
         docked_port_id=d["docked_port_id"],
-        cargo=[_cargo_from_dict(c) for c in d.get("cargo", [])],
+        cargo=[_cargo_from_dict(c) for c in _as_list(d.get("cargo", []), "owned_ship.cargo")],
     )
 
 
@@ -670,7 +724,7 @@ def _slot_to_dict(slot: MarketSlot) -> dict:
 
 
 def _slot_from_dict(d: dict) -> MarketSlot:
-    return MarketSlot(**d)
+    return MarketSlot(**_as_dict(d, "market_slot"))
 
 
 def _port_to_dict(port: Port) -> dict:
@@ -691,13 +745,14 @@ def _port_to_dict(port: Port) -> dict:
 
 
 def _port_from_dict(d: dict) -> Port:
+    _as_dict(d, "port")
     return Port(
         id=d["id"],
         name=d["name"],
         description=d["description"],
         region=d["region"],
-        features=[PortFeature(f) for f in d.get("features", [])],
-        market=[_slot_from_dict(s) for s in d.get("market", [])],
+        features=[PortFeature(f) for f in _as_list(d.get("features", []), "port.features")],
+        market=[_slot_from_dict(s) for s in _as_list(d.get("market", []), "port.market")],
         port_fee=d.get("port_fee", 5),
         provision_cost=d.get("provision_cost", 2),
         repair_cost=d.get("repair_cost", 3),
@@ -720,6 +775,7 @@ def _voyage_to_dict(voyage: VoyageState) -> dict:
 
 
 def _voyage_from_dict(d: dict) -> VoyageState:
+    _as_dict(d, "voyage")
     return VoyageState(
         origin_id=d["origin_id"],
         destination_id=d["destination_id"],
@@ -727,7 +783,7 @@ def _voyage_from_dict(d: dict) -> VoyageState:
         progress=d.get("progress", 0),
         days_elapsed=d.get("days_elapsed", 0),
         status=VoyageStatus(d["status"]),
-        recent_events=d.get("recent_events", []),
+        recent_events=_as_list(d.get("recent_events", []), "voyage.recent_events"),
     )
 
 
@@ -749,6 +805,7 @@ def _receipt_to_dict(r: TradeReceipt) -> dict:
 
 
 def _receipt_from_dict(d: dict) -> TradeReceipt:
+    _as_dict(d, "receipt")
     return TradeReceipt(
         receipt_id=d["receipt_id"],
         captain_name=d["captain_name"],
@@ -793,6 +850,7 @@ def _offer_to_dict(o: ContractOffer) -> dict:
 
 
 def _offer_from_dict(d: dict) -> ContractOffer:
+    _as_dict(d, "contract_offer")
     return ContractOffer(
         id=d["id"],
         template_id=d["template_id"],
@@ -841,6 +899,7 @@ def _active_contract_to_dict(c: ActiveContract) -> dict:
 
 
 def _active_contract_from_dict(d: dict) -> ActiveContract:
+    _as_dict(d, "active_contract")
     return ActiveContract(
         offer_id=d["offer_id"],
         template_id=d["template_id"],
@@ -878,7 +937,7 @@ def _outcome_to_dict(o: ContractOutcome) -> dict:
 
 
 def _outcome_from_dict(d: dict) -> ContractOutcome:
-    d = dict(d)  # don't mutate caller's dict
+    d = dict(_as_dict(d, "contract_outcome"))  # don't mutate caller's dict
     raw_family = d.pop("family", None)
     family = ContractFamily(raw_family) if raw_family else None
     return ContractOutcome(**d, family=family)
@@ -895,10 +954,11 @@ def _board_to_dict(board: ContractBoard) -> dict:
 
 
 def _board_from_dict(d: dict) -> ContractBoard:
+    _as_dict(d, "contract_board")
     return ContractBoard(
-        offers=[_offer_from_dict(o) for o in d.get("offers", [])],
-        active=[_active_contract_from_dict(c) for c in d.get("active", [])],
-        completed=[_outcome_from_dict(o) for o in d.get("completed", [])],
+        offers=[_offer_from_dict(o) for o in _as_list(d.get("offers", []), "contract_board.offers")],
+        active=[_active_contract_from_dict(c) for c in _as_list(d.get("active", []), "contract_board.active")],
+        completed=[_outcome_from_dict(o) for o in _as_list(d.get("completed", []), "contract_board.completed")],
         last_refresh_day=d.get("last_refresh_day", 0),
         max_offers=d.get("max_offers", 5),
     )
@@ -916,7 +976,7 @@ def _stored_lot_to_dict(lot: StoredLot) -> dict:
 
 
 def _stored_lot_from_dict(d: dict) -> StoredLot:
-    return StoredLot(**d)
+    return StoredLot(**_as_dict(d, "stored_lot"))
 
 
 def _warehouse_to_dict(w: WarehouseLease) -> dict:
@@ -935,6 +995,7 @@ def _warehouse_to_dict(w: WarehouseLease) -> dict:
 
 
 def _warehouse_from_dict(d: dict) -> WarehouseLease:
+    _as_dict(d, "warehouse")
     return WarehouseLease(
         id=d["id"],
         port_id=d["port_id"],
@@ -942,7 +1003,7 @@ def _warehouse_from_dict(d: dict) -> WarehouseLease:
         capacity=d["capacity"],
         lease_cost=d.get("lease_cost", 0),
         upkeep_per_day=d.get("upkeep_per_day", 1),
-        inventory=[_stored_lot_from_dict(lot) for lot in d.get("inventory", [])],
+        inventory=[_stored_lot_from_dict(lot) for lot in _as_list(d.get("inventory", []), "warehouse.inventory")],
         opened_day=d.get("opened_day", 0),
         upkeep_paid_through=d.get("upkeep_paid_through", 0),
         active=d.get("active", True),
@@ -960,6 +1021,7 @@ def _broker_to_dict(b: BrokerOffice) -> dict:
 
 
 def _broker_from_dict(d: dict) -> BrokerOffice:
+    _as_dict(d, "broker")
     return BrokerOffice(
         region=d["region"],
         tier=BrokerTier(d.get("tier", "none")),
@@ -979,6 +1041,7 @@ def _license_to_dict(lic: OwnedLicense) -> dict:
 
 
 def _license_from_dict(d: dict) -> OwnedLicense:
+    _as_dict(d, "license")
     return OwnedLicense(
         license_id=d["license_id"],
         purchased_day=d.get("purchased_day", 0),
@@ -1007,6 +1070,7 @@ def _policy_to_dict(p: ActivePolicy) -> dict:
 
 
 def _policy_from_dict(d: dict) -> ActivePolicy:
+    _as_dict(d, "policy")
     return ActivePolicy(
         id=d["id"],
         spec_id=d["spec_id"],
@@ -1038,7 +1102,7 @@ def _claim_to_dict(c: InsuranceClaim) -> dict:
 
 
 def _claim_from_dict(d: dict) -> InsuranceClaim:
-    return InsuranceClaim(**d)
+    return InsuranceClaim(**_as_dict(d, "claim"))
 
 
 def _credit_to_dict(c: CreditState) -> dict:
@@ -1057,6 +1121,7 @@ def _credit_to_dict(c: CreditState) -> dict:
 
 
 def _credit_from_dict(d: dict) -> CreditState:
+    _as_dict(d, "credit")
     return CreditState(
         tier=CreditTier(d.get("tier", "none")),
         credit_limit=d.get("credit_limit", 0),
@@ -1085,13 +1150,14 @@ def _infra_to_dict(state: InfrastructureState) -> dict:
 
 
 def _infra_from_dict(d: dict) -> InfrastructureState:
-    credit = _credit_from_dict(d["credit"]) if d.get("credit") else None
+    _as_dict(d, "infrastructure")
+    credit = _credit_from_dict(d["credit"]) if d.get("credit") is not None else None
     return InfrastructureState(
-        warehouses=[_warehouse_from_dict(w) for w in d.get("warehouses", [])],
-        brokers=[_broker_from_dict(b) for b in d.get("brokers", [])],
-        licenses=[_license_from_dict(lic) for lic in d.get("licenses", [])],
-        policies=[_policy_from_dict(p) for p in d.get("policies", [])],
-        claims=[_claim_from_dict(c) for c in d.get("claims", [])],
+        warehouses=[_warehouse_from_dict(w) for w in _as_list(d.get("warehouses", []), "infrastructure.warehouses")],
+        brokers=[_broker_from_dict(b) for b in _as_list(d.get("brokers", []), "infrastructure.brokers")],
+        licenses=[_license_from_dict(lic) for lic in _as_list(d.get("licenses", []), "infrastructure.licenses")],
+        policies=[_policy_from_dict(p) for p in _as_list(d.get("policies", []), "infrastructure.policies")],
+        claims=[_claim_from_dict(c) for c in _as_list(d.get("claims", []), "infrastructure.claims")],
         credit=credit,
     )
 
@@ -1105,6 +1171,7 @@ def _milestone_to_dict(m: MilestoneCompletion) -> dict:
 
 
 def _milestone_from_dict(d: dict) -> MilestoneCompletion:
+    _as_dict(d, "milestone")
     return MilestoneCompletion(
         milestone_id=d["milestone_id"],
         completed_day=d.get("completed_day", 0),
@@ -1122,6 +1189,7 @@ def _victory_completion_to_dict(vc: "VictoryCompletion") -> dict:  # noqa: F821
 
 
 def _victory_completion_from_dict(d: dict) -> "VictoryCompletion":  # noqa: F821
+    _as_dict(d, "victory_completion")
     from portlight.engine.campaign import VictoryCompletion
     return VictoryCompletion(
         path_id=d["path_id"],
@@ -1139,9 +1207,10 @@ def _campaign_to_dict(state: CampaignState) -> dict:
 
 
 def _campaign_from_dict(d: dict) -> CampaignState:
+    _as_dict(d, "campaign")
     return CampaignState(
-        completed=[_milestone_from_dict(m) for m in d.get("completed", [])],
-        completed_paths=[_victory_completion_from_dict(vc) for vc in d.get("completed_paths", [])],
+        completed=[_milestone_from_dict(m) for m in _as_list(d.get("completed", []), "campaign.completed")],
+        completed_paths=[_victory_completion_from_dict(vc) for vc in _as_list(d.get("completed_paths", []), "campaign.completed_paths")],
     )
 
 
@@ -1156,14 +1225,15 @@ def _narrative_to_dict(state: NarrativeState) -> dict:
 
 
 def _narrative_from_dict(d: dict) -> NarrativeState:
+    _as_dict(d, "narrative")
     return NarrativeState(
-        fired=d.get("fired", []),
+        fired=_as_list(d.get("fired", []), "narrative.fired"),
         journal=[
             JournalEntry(
-                beat_id=j["beat_id"], day=j.get("day", 0),
+                beat_id=_as_dict(j, "narrative.journal[]")["beat_id"], day=j.get("day", 0),
                 port_id=j.get("port_id", ""), region=j.get("region", ""),
             )
-            for j in d.get("journal", [])
+            for j in _as_list(d.get("journal", []), "narrative.journal")
         ],
     )
 
@@ -1225,21 +1295,23 @@ def _pirate_state_to_dict(state: PirateState) -> dict:
 
 
 def _pirate_state_from_dict(d: dict) -> PirateState:
+    _as_dict(d, "pirate_state")
     pd_data = d.get("pending_duel")
-    pending = PendingDuel(**pd_data) if pd_data else None
+    pending = PendingDuel(**_as_dict(pd_data, "pirate_state.pending_duel")) if pd_data is not None else None
     # Deserialize captain memories
     from portlight.engine.captain_memory import CaptainMemory, CaptainRelationship, EncounterMemory
-    raw_memories = d.get("captain_memories", {})
+    raw_memories = _as_dict(d.get("captain_memories", {}), "pirate_state.captain_memories")
     captain_memories = {}
     for cid, md in raw_memories.items():
-        rel_d = md.get("relationship", {})
+        _as_dict(md, f"captain_memories.{cid}")
+        rel_d = _as_dict(md.get("relationship", {}), f"captain_memories.{cid}.relationship")
         captain_memories[cid] = CaptainMemory(
             captain_id=md.get("captain_id", cid),
             relationship=CaptainRelationship(
                 respect=rel_d.get("respect", 0), fear=rel_d.get("fear", 0),
                 grudge=rel_d.get("grudge", 0), familiarity=rel_d.get("familiarity", 0),
             ),
-            encounters=[EncounterMemory(**e) for e in md.get("encounters", [])],
+            encounters=[EncounterMemory(**_as_dict(e, "captain_memories.encounters[]")) for e in _as_list(md.get("encounters", []), "captain_memories.encounters")],
             last_seen_day=md.get("last_seen_day", 0),
             last_seen_region=md.get("last_seen_region", ""),
             times_spared=md.get("times_spared", 0),
@@ -1250,10 +1322,10 @@ def _pirate_state_from_dict(d: dict) -> PirateState:
     return PirateState(
         encounters=[
             PirateEncounterRecord(
-                captain_id=e["captain_id"], faction_id=e["faction_id"],
+                captain_id=_as_dict(e, "pirate_state.encounters[]")["captain_id"], faction_id=e["faction_id"],
                 day=e["day"], outcome=e["outcome"], region=e.get("region", ""),
             )
-            for e in d.get("encounters", [])
+            for e in _as_list(d.get("encounters", []), "pirate_state.encounters")
         ],
         nemesis_id=d.get("nemesis_id"),
         duels_won=d.get("duels_won", 0),
@@ -1263,7 +1335,7 @@ def _pirate_state_from_dict(d: dict) -> PirateState:
         pending_duel=pending,
         captain_memories=captain_memories,
         encounter_phase=d.get("encounter_phase", ""),
-        encounter_state=d.get("encounter_state", {}),
+        encounter_state=_as_dict(d.get("encounter_state", {}), "pirate_state.encounter_state"),
     )
 
 
@@ -1282,17 +1354,18 @@ def _cultural_state_to_dict(state: CulturalState) -> dict:
 
 
 def _cultural_state_from_dict(d: dict) -> CulturalState:
+    _as_dict(d, "cultural_state")
     return CulturalState(
         active_festivals=[
             ActiveFestival(
-                festival_id=af["festival_id"], port_id=af["port_id"],
+                festival_id=_as_dict(af, "active_festivals[]")["festival_id"], port_id=af["port_id"],
                 start_day=af["start_day"], end_day=af["end_day"],
             )
-            for af in d.get("active_festivals", [])
+            for af in _as_list(d.get("active_festivals", []), "cultural_state.active_festivals")
         ],
-        regions_entered=d.get("regions_entered", []),
+        regions_entered=_as_list(d.get("regions_entered", []), "cultural_state.regions_entered"),
         cultural_encounters=d.get("cultural_encounters", 0),
-        port_visits=d.get("port_visits", {}),
+        port_visits=_as_dict(d.get("port_visits", {}), "cultural_state.port_visits"),
         festivals_visited=d.get("festivals_visited", 0),
     )
 
@@ -1308,13 +1381,14 @@ def _ledger_to_dict(ledger: ReceiptLedger) -> dict:
 
 
 def _ledger_from_dict(d: dict) -> ReceiptLedger:
+    _as_dict(d, "ledger")
     ledger = ReceiptLedger(
         run_id=d.get("run_id", ""),
         total_buys=d.get("total_buys", 0),
         total_sells=d.get("total_sells", 0),
         net_profit=d.get("net_profit", 0),
     )
-    ledger.receipts = [_receipt_from_dict(r) for r in d.get("receipts", [])]
+    ledger.receipts = [_receipt_from_dict(r) for r in _as_list(d.get("receipts", []), "ledger.receipts")]
     return ledger
 
 
@@ -1350,23 +1424,26 @@ def world_to_dict(
 
 def world_from_dict(d: dict) -> tuple[WorldState, ReceiptLedger, ContractBoard, InfrastructureState, CampaignState, NarrativeState]:
     """Deserialize game state from dict. Returns (world, ledger, board, infra, campaign, narrative)."""
-    culture = _cultural_state_from_dict(d["cultural_state"]) if d.get("cultural_state") else CulturalState()
-    pirates = _pirate_state_from_dict(d["pirate_state"]) if d.get("pirate_state") else PirateState()
+    _as_dict(d, "world")
+    culture = _cultural_state_from_dict(d["cultural_state"]) if d.get("cultural_state") is not None else CulturalState()
+    pirates = _pirate_state_from_dict(d["pirate_state"]) if d.get("pirate_state") is not None else PirateState()
+    ports_raw = _as_dict(d["ports"], "ports")
+    routes_raw = _as_list(d["routes"], "routes")
     world = WorldState(
         captain=_captain_from_dict(d["captain"]),
-        ports={pid: _port_from_dict(p) for pid, p in d["ports"].items()},
-        routes=[Route(**r) for r in d["routes"]],
-        voyage=_voyage_from_dict(d["voyage"]) if d.get("voyage") else None,
-        day=d["day"],
-        seed=d.get("seed", 0),
+        ports={pid: _port_from_dict(p) for pid, p in ports_raw.items()},
+        routes=[Route(**_as_dict(r, "routes[]")) for r in routes_raw],
+        voyage=_voyage_from_dict(d["voyage"]) if d.get("voyage") is not None else None,
+        day=_as_int(d["day"], "day"),
+        seed=_as_int(d.get("seed", 0), "seed"),
         culture=culture,
         pirates=pirates,
     )
-    ledger = _ledger_from_dict(d["ledger"]) if d.get("ledger") else ReceiptLedger()
-    board = _board_from_dict(d["contract_board"]) if d.get("contract_board") else ContractBoard()
-    infra = _infra_from_dict(d["infrastructure"]) if d.get("infrastructure") else InfrastructureState()
-    campaign = _campaign_from_dict(d["campaign"]) if d.get("campaign") else CampaignState()
-    narrative = _narrative_from_dict(d["narrative"]) if d.get("narrative") else NarrativeState()
+    ledger = _ledger_from_dict(d["ledger"]) if d.get("ledger") is not None else ReceiptLedger()
+    board = _board_from_dict(d["contract_board"]) if d.get("contract_board") is not None else ContractBoard()
+    infra = _infra_from_dict(d["infrastructure"]) if d.get("infrastructure") is not None else InfrastructureState()
+    campaign = _campaign_from_dict(d["campaign"]) if d.get("campaign") is not None else CampaignState()
+    narrative = _narrative_from_dict(d["narrative"]) if d.get("narrative") is not None else NarrativeState()
     return world, ledger, board, infra, campaign, narrative
 
 
@@ -1409,7 +1486,7 @@ def load_game(
         return None
     try:
         data = json.loads(save_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError):
         return None
     try:
         data = migrate_save(data)

@@ -9,84 +9,120 @@ This is the bridge between the dogfood matrix and the playtest engine.
 from __future__ import annotations
 
 import json
-from dataclasses import asdict
 from pathlib import Path
 
 from portlight.engine.playtest import (
     CaptainPosture,
-    RunMetrics,
     simulate_run,
     generate_synthesis,
     create_campaign_for_posture,
-    RELIEF_PROFILE,
-    GRAY_PROFILE,
-    HONOR_PROFILE,
 )
 from portlight.engine.sf_campaign import (
     CampaignState,
-    get_campaign_summary,
 )
 from portlight.engine.crew import (
-    active_crew,
     injure,
     apply_morale_change,
-    CrewStatus,
 )
+
+
+def _require_int(val: object, field_name: str) -> int:
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise TypeError(f"Expected int for '{field_name}', got {type(val).__name__}")
+    return val
+
+
+def _require_number(val: object, field_name: str) -> int | float:
+    import math
+
+    if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val):
+        raise TypeError(f"Expected finite number for '{field_name}', got {val!r}")
+    return val
 
 
 def load_scenario(path: str | Path) -> dict:
     """Load a scenario manifest from JSON."""
-    with open(path) as f:
-        return json.load(f)
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError(f"Scenario manifest must be a JSON object, got {type(data).__name__}")
+    return data
 
 
 def apply_scenario_overrides(state: CampaignState, scenario: dict) -> None:
     """Apply starting state and world pressure overrides from a scenario manifest."""
-    starting = scenario.get("starting_state", {})
+    if not isinstance(scenario, dict):
+        raise TypeError(f"Scenario must be a dict, got {type(scenario).__name__}")
+    raw_starting = scenario.get("starting_state", {})
+    starting = {} if raw_starting is None else raw_starting
+    if not isinstance(starting, dict):
+        raise TypeError(f"'starting_state' must be a dict, got {type(starting).__name__}")
 
     if "credits" in starting:
-        state.credits = starting["credits"]
+        state.credits = _require_int(starting["credits"], "credits")
     if "hull" in starting:
-        state.ship_hull = starting["hull"]
+        state.ship_hull = _require_int(starting["hull"], "hull")
     if "hull_max" in starting:
-        state.ship_hull_max = starting["hull_max"]
+        state.ship_hull_max = _require_int(starting["hull_max"], "hull_max")
     if "shield" in starting:
-        state.ship_shield = starting["shield"]
+        state.ship_shield = _require_int(starting["shield"], "shield")
     if "fuel" in starting:
-        state.ship_fuel = starting["fuel"]
+        state.ship_fuel = _require_int(starting["fuel"], "fuel")
     if "station" in starting:
+        if not isinstance(starting["station"], str):
+            raise TypeError("'station' must be a string")
         state.current_station = starting["station"]
 
     # Reputation overrides
-    for faction, value in starting.get("reputation_overrides", {}).items():
+    rep_overrides = starting.get("reputation_overrides", {})
+    if rep_overrides is None:
+        rep_overrides = {}
+    if not isinstance(rep_overrides, dict):
+        raise TypeError("'reputation_overrides' must be a dict")
+    for faction, value in rep_overrides.items():
         if faction in state.reputation:
-            state.reputation[faction] = value
+            state.reputation[faction] = _require_int(value, f"reputation_overrides.{faction}")
 
     # Crew overrides
-    for crew_id, overrides in starting.get("crew_overrides", {}).items():
+    crew_overrides = starting.get("crew_overrides", {})
+    if crew_overrides is None:
+        crew_overrides = {}
+    if not isinstance(crew_overrides, dict):
+        raise TypeError("'crew_overrides' must be a dict")
+    for crew_id, overrides in crew_overrides.items():
+        if not isinstance(overrides, dict):
+            raise TypeError(f"'crew_overrides.{crew_id}' must be a dict")
         for member in state.crew.members:
             if member.id == crew_id:
                 if overrides.get("injured"):
-                    injure(member, overrides.get("injury_days", 5))
+                    injury_days = _require_int(overrides.get("injury_days", 5), "injury_days")
+                    injure(member, injury_days)
                 if "morale" in overrides:
-                    delta = overrides["morale"] - member.morale
+                    target_morale = _require_int(overrides["morale"], "morale")
+                    delta = target_morale - member.morale
                     apply_morale_change(member, delta, "scenario override")
 
     # Pay day offset
     if "last_pay_day_offset" in starting:
-        state.last_pay_day = state.day + starting["last_pay_day_offset"]
+        offset = _require_int(starting["last_pay_day_offset"], "last_pay_day_offset")
+        state.last_pay_day = state.day + offset
 
     # Investigation delay
     if "investigation_delay_days" in starting:
-        delay = starting["investigation_delay_days"]
+        delay = _require_int(starting["investigation_delay_days"], "investigation_delay_days")
         for thread in state.investigation.threads.values():
             if thread.fragments:
                 thread.last_progress_day = state.day - delay
 
     # World pressure
-    world = scenario.get("world_pressure", {})
+    raw_world = scenario.get("world_pressure", {})
+    world = {} if raw_world is None else raw_world
+    if not isinstance(world, dict):
+        raise TypeError(f"'world_pressure' must be a dict, got {type(world).__name__}")
     if "encounter_rate_multiplier" in world:
-        state.danger_multiplier = world["encounter_rate_multiplier"]
+        state.danger_multiplier = float(
+            _require_number(world["encounter_rate_multiplier"], "encounter_rate_multiplier")
+        )
 
 
 def run_scenario(scenario: dict) -> dict:
@@ -97,14 +133,21 @@ def run_scenario(scenario: dict) -> dict:
 
     Returns a dict with telemetry, synthesis, and scenario metadata.
     """
+    if not isinstance(scenario, dict):
+        raise TypeError(f"Scenario must be a dict, got {type(scenario).__name__}")
     path_map = {
         "relief": CaptainPosture.RELIEF,
         "gray": CaptainPosture.GRAY,
         "honor": CaptainPosture.HONOR,
     }
-    posture = path_map.get(scenario.get("path", "relief"), CaptainPosture.RELIEF)
-    seed = scenario.get("seed", 42)
-    days = scenario.get("days", 90)
+    raw_path = scenario.get("path", "relief")
+    if not isinstance(raw_path, str):
+        raise TypeError("'path' must be a string")
+    posture = path_map.get(raw_path, CaptainPosture.RELIEF)
+    seed = _require_int(scenario.get("seed", 42), "seed")
+    days = _require_int(scenario.get("days", 90), "days")
+    if days < 0:
+        raise ValueError(f"'days' must be non-negative, got {days}")
 
     # Build state with overrides applied BEFORE simulation
     has_overrides = scenario.get("starting_state") or scenario.get("world_pressure")

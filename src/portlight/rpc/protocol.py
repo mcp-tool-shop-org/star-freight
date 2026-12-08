@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, asdict
 from typing import Any
 import json
+import math
 
 
 # ---------------------------------------------------------------------------
@@ -18,18 +19,39 @@ import json
 class Request:
     """Inbound JSON-RPC 2.0 request."""
     method: str
-    id: int | str | None = None
+    id: int | float | str | None = None
     params: dict[str, Any] = field(default_factory=dict)
     jsonrpc: str = "2.0"
 
     @classmethod
     def from_json(cls, raw: str) -> Request:
+        if not isinstance(raw, str):
+            raise TypeError("JSON-RPC raw payload must be a string")
         data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise TypeError("JSON-RPC request must be a JSON object")
+        method = data["method"]
+        if not isinstance(method, str) or not method:
+            raise TypeError("JSON-RPC 'method' must be a non-empty string")
+        req_id = data.get("id")
+        if req_id is not None:
+            if isinstance(req_id, bool) or not isinstance(req_id, (int, float, str)):
+                raise TypeError("JSON-RPC 'id' must be a string, number, or null")
+            if isinstance(req_id, float) and not math.isfinite(req_id):
+                raise TypeError("JSON-RPC 'id' float must be finite")
+        params = data.get("params", {})
+        if params is None:
+            params = {}
+        elif not isinstance(params, dict):
+            raise TypeError("JSON-RPC 'params' must be an object")
+        jsonrpc = data.get("jsonrpc", "2.0")
+        if not isinstance(jsonrpc, str):
+            raise TypeError("JSON-RPC 'jsonrpc' must be a string")
         return cls(
-            method=data["method"],
-            id=data.get("id"),
-            params=data.get("params", {}),
-            jsonrpc=data.get("jsonrpc", "2.0"),
+            method=method,
+            id=req_id,
+            params=params,
+            jsonrpc=jsonrpc,
         )
 
     def to_json(self) -> str:

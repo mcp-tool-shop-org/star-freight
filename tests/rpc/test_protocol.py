@@ -1,7 +1,6 @@
 """Tests for JSON-RPC 2.0 protocol types."""
 
 import json
-import pytest
 
 from portlight.rpc.protocol import (
     Request,

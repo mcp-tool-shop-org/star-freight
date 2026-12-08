@@ -24,18 +24,11 @@ from portlight.engine.sf_campaign import (
     travel_to,
     execute_trade,
     run_combat,
-    get_campaign_summary,
 )
 from portlight.engine.crew import (
     recruit,
-    active_crew,
-    fit_crew,
-    cultural_knowledge_level,
-    Civilization,
-    CrewStatus,
 )
 from portlight.engine.grid_combat import CombatPhase
-from portlight.engine.investigation import ThreadState
 from portlight.content.star_freight import (
     SLICE_STATIONS,
     SLICE_LANES,
@@ -427,7 +420,7 @@ def simulate_run(
 
     # Dominant lanes (top 3)
     sorted_lanes = sorted(metrics.lanes_used.items(), key=lambda x: -x[1])
-    metrics.dominant_lanes = [l[0] for l in sorted_lanes[:3]]
+    metrics.dominant_lanes = [lane_entry[0] for lane_entry in sorted_lanes[:3]]
 
     # Captain identity summary
     metrics.captain_identity = _derive_identity(metrics, profile)
@@ -490,7 +483,6 @@ def analyze_divergence(
     results["economic_divergence"] = credit_range / max(1, credit_avg)
 
     # 4. Combat profile divergence
-    combat_counts = [m.combat_count for m in [metrics_a, metrics_b, metrics_c]]
     retreat_rates = [m.retreats / max(1, m.combat_count) for m in [metrics_a, metrics_b, metrics_c]]
     results["combat_divergence"] = max(retreat_rates) - min(retreat_rates)
 

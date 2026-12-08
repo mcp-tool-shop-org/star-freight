@@ -77,7 +77,7 @@ class RpcServer:
             return ErrorResponse(id=None, code=NO_ACTIVE_GAME,
                                  message="No active game")
         crew_id = params.get("id")
-        if not crew_id:
+        if not isinstance(crew_id, str) or not crew_id:
             return ErrorResponse(id=None, code=-32602,
                                  message="Missing required param: id")
         for m in campaign.crew.members:

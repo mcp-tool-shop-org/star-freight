@@ -10,14 +10,8 @@ This file validates:
 from portlight.content.star_freight import (
     # Stations
     SLICE_STATIONS,
-    Station,
-    # Lanes
     SLICE_LANES,
-    SpaceLane,
-    # Goods
     SLICE_GOODS,
-    TradeGood,
-    # Crew
     create_thal,
     create_varek,
     create_sera,
@@ -25,25 +19,13 @@ from portlight.content.star_freight import (
     create_ilen,
     # Contracts
     SLICE_CONTRACTS,
-    ContractTemplate,
-    # Ships
     SLICE_SHIPS,
-    ShipClass,
-    # Encounters
     SLICE_ENCOUNTERS,
-    EncounterArchetype,
-    # Validation
     validate_slice_content,
 )
 from portlight.engine.crew import (
     CrewRosterState,
-    Civilization,
-    LoyaltyTier,
     recruit,
-    cultural_knowledge_level,
-    get_ship_abilities,
-    get_combat_abilities,
-    get_narrative_hooks,
     crew_impact_report,
 )
 
@@ -139,24 +121,24 @@ class TestStationsTruth:
 class TestLanesTruth:
     def test_lanes_have_varying_danger(self):
         """Not all lanes are equal — danger creates route decisions."""
-        dangers = [l.danger for l in SLICE_LANES.values()]
+        dangers = [lane.danger for lane in SLICE_LANES.values()]
         assert min(dangers) < 0.10  # some safe
         assert max(dangers) >= 0.25  # some dangerous
 
     def test_lanes_have_varying_distance(self):
         """Distance creates opportunity cost."""
-        distances = [l.distance_days for l in SLICE_LANES.values()]
+        distances = [lane.distance_days for lane in SLICE_LANES.values()]
         assert min(distances) <= 2
         assert max(distances) >= 4
 
     def test_contraband_lanes_exist(self):
         """Some lanes have inspection risk — creates smuggling decisions."""
-        has_contraband_risk = any(l.contraband_risk > 0 for l in SLICE_LANES.values())
+        has_contraband_risk = any(lane.contraband_risk > 0 for lane in SLICE_LANES.values())
         assert has_contraband_risk
 
     def test_terrain_variety(self):
         """Different terrain types exist — combat tactical variety."""
-        terrains = {l.terrain for l in SLICE_LANES.values()}
+        terrains = {lane.terrain for lane in SLICE_LANES.values()}
         assert len(terrains) >= 3  # at least open, asteroid, nebula
 
 
@@ -409,7 +391,7 @@ class TestWorkingLives:
     def test_sera_contrasts_with_existing_crew(self):
         """Sera opens Compact doors that Thal and Varek can't."""
         sera = create_sera()
-        thal = create_thal()
+        create_thal()
         roster = CrewRosterState()
         recruit(roster, sera)
 
@@ -448,7 +430,7 @@ class TestWorkingLives:
         assert len(thread.sources) >= 4  # multiple discovery paths
 
     def test_ghost_tonnage_has_multi_source_paths(self):
-        from portlight.engine.investigation import create_ghost_tonnage_thread, SourceType
+        from portlight.engine.investigation import create_ghost_tonnage_thread
         thread = create_ghost_tonnage_thread()
         source_types = {s.source_type for s in thread.sources}
         assert len(source_types) >= 4  # trade, combat, cultural, crew, station

@@ -28,20 +28,14 @@ from portlight.app.sf_views import (
 from portlight.engine.sf_campaign import (
     CampaignState,
     dock_at_station,
-    travel_to,
-    execute_trade,
-    run_combat,
 )
 from portlight.engine.crew import (
     recruit,
-    active_crew,
     injure,
-    CrewStatus,
 )
 from portlight.engine.grid_combat import (
     CombatPhase,
     CombatResult,
-    CombatEvent,
     Pos,
     Team,
     Combatant,
@@ -52,7 +46,6 @@ from portlight.engine.grid_combat import (
 from portlight.content.star_freight import (
     create_thal,
     create_varek,
-    SLICE_STATIONS,
 )
 
 

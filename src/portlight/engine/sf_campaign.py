@@ -18,39 +18,26 @@ from dataclasses import dataclass, field
 import random as _random
 
 from portlight.engine.crew import (
-    CrewMember,
     CrewRosterState,
-    CrewRole,
     Civilization,
     CrewStatus,
-    LoyaltyTier,
-    recruit,
-    dismiss,
     active_crew,
     fit_crew,
-    crew_by_civ,
     get_ship_abilities,
     cultural_knowledge_level,
     cultural_access_check,
-    get_combat_abilities,
-    get_narrative_hooks,
-    apply_morale_change,
     check_departures,
     injure,
     recover_day,
-    add_loyalty_points,
     daily_loyalty_tick,
     calculate_crew_pay,
     apply_pay_result,
-    crew_impact_report,
 )
 from portlight.engine.grid_combat import (
     Pos,
-    TileType,
     Team,
     Combatant,
     CombatAbility,
-    CombatState,
     CombatPhase,
     CombatResult,
     init_combat,
@@ -68,34 +55,15 @@ from portlight.engine.grid_combat import (
     resolve_combat,
 )
 from portlight.engine.cultural_knowledge import (
-    InteractionOutcome,
-    CulturalInteraction,
-    InteractionResult,
-    evaluate_interaction,
-    get_visible_options,
-    get_crew_advice,
-    keth_trade_interaction,
-    veshan_encounter_interaction,
     VeshanDebt,
-    KethSeason,
-    get_keth_season,
-    keth_season_visible,
     cultural_trade_modifier,
     cultural_encounter_options,
 )
 from portlight.engine.investigation import (
-    EvidenceGrade,
-    Fragment,
     InvestigationState,
-    InvestigationThread,
-    ThreadState,
     discover_fragment,
     check_lead_sources,
     check_delay_consequences,
-    upgrade_corroborated,
-    investigation_trade_impact,
-    investigation_encounter_impact,
-    investigation_narrative_impact,
     create_medical_cargo_thread,
     get_medical_cargo_fragments,
 )
@@ -104,9 +72,6 @@ from portlight.content.star_freight import (
     SLICE_LANES,
     SLICE_GOODS,
     SLICE_ENCOUNTERS,
-    SLICE_CONTRACTS,
-    create_thal,
-    create_varek,
 )
 
 
@@ -207,10 +172,10 @@ def dock_at_station(state: CampaignState, station_id: str) -> dict:
 def travel_to(state: CampaignState, destination: str) -> dict:
     """Transit along a lane. Encounters can interrupt."""
     lane = None
-    for l in SLICE_LANES.values():
-        if (l.station_a == state.current_station and l.station_b == destination) or \
-           (l.station_b == state.current_station and l.station_a == destination):
-            lane = l
+    for candidate in SLICE_LANES.values():
+        if (candidate.station_a == state.current_station and candidate.station_b == destination) or \
+           (candidate.station_b == state.current_station and candidate.station_a == destination):
+            lane = candidate
             break
 
     if lane is None:

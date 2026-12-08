@@ -17,17 +17,11 @@ from portlight.engine.crew import (
     CrewRosterState,
     CrewRole,
     Civilization,
-    LoyaltyTier,
     recruit,
-    cultural_knowledge_level,
 )
 from portlight.engine.cultural_knowledge import (
     # Core types
     InteractionOutcome,
-    CulturalOption,
-    CulturalInteraction,
-    InteractionResult,
-    # Evaluation
     evaluate_interaction,
     get_visible_options,
     get_crew_advice,

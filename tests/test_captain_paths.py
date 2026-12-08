@@ -16,12 +16,9 @@ Acceptance bar:
 
 from portlight.engine.playtest import (
     CaptainPosture,
-    RunMetrics,
-    StrategyProfile,
     RELIEF_PROFILE,
     GRAY_PROFILE,
     HONOR_PROFILE,
-    create_campaign_for_posture,
     simulate_run,
     analyze_divergence,
     generate_synthesis,
@@ -157,7 +154,6 @@ class TestRouteDivergence:
             if SLICE_STATIONS.get(station_id, None) and
             SLICE_STATIONS[station_id].civilization == "veshan"
         )
-        total_visits = sum(metrics.stations_visited.values())
         assert veshan_visits > 0, "Honor captain never visited Veshan station"
 
 
@@ -315,7 +311,7 @@ class TestDivergenceProof:
         Three runs through the same world with different captain postures
         must yield meaningfully different outcomes across multiple dimensions.
         """
-        d = get_divergence()
+        get_divergence()
         runs = get_runs()
         syntheses = [generate_synthesis(m) for _, m in runs]
 

@@ -21,7 +21,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
 
 from portlight.engine.crew import (
     CrewRosterState,
@@ -186,7 +185,7 @@ def get_crew_advice(
     if not civ_crew:
         return None
 
-    knowledge = cultural_knowledge_level(roster, civ, base_knowledge)
+    cultural_knowledge_level(roster, civ, base_knowledge)
     crew_name = civ_crew[0].name
 
     # Find the best option the crew would recommend

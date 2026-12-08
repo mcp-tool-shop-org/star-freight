@@ -30,7 +30,6 @@ from portlight.engine.playtest import (
     simulate_run,
     generate_synthesis,
     analyze_divergence,
-    RunMetrics,
 )
 from portlight.engine.dogfood_runner import (
     load_scenario,
@@ -99,7 +98,7 @@ def run_core_confirmation():
     # Fear distinctness
     fears = {p.value: syn['feared'] for p, (_, syn) in results.items()}
     unique_fears = len(set(fears.values()))
-    print(f"\n  Fear classifier:")
+    print("\n  Fear classifier:")
     for cap, fear in fears.items():
         print(f"    {cap}: {fear}")
     print(f"  Unique fears: {unique_fears}/3")
@@ -137,8 +136,7 @@ def run_stress_confirmation():
 
     # Escalation comfort check
     esc = stress_results.get("honor_escalation_60d_s17", {})
-    baseline_honor_credits = None  # will be passed in from core
-    print(f"\n  Escalation check:")
+    print("\n  Escalation check:")
     print(f"    Escalation credits: {esc.get('final_credits', 'N/A')}")
     print(f"    Injuries under escalation: {esc.get('crew_injuries', 0)}")
     print(f"    Repairs under escalation: {esc.get('repairs_needed', 0)}")
@@ -154,7 +152,7 @@ def run_recovery_confirmation():
     scenario = load_scenario(SCENARIO_DIR / "recovery_burned_rep_45d_s99.json")
     record = run_scenario(scenario)
 
-    print(f"\n  [recovery_burned_rep_45d_s99]")
+    print("\n  [recovery_burned_rep_45d_s99]")
     print(f"    Credits:    {record['final_credits']}")
     print(f"    Identity:   {record['captain_identity']}")
     print(f"    Pressure:   {record['main_pressure']}")

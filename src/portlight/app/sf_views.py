@@ -13,30 +13,23 @@ campaign-aware surfaces. Pure rendering — reads state, returns Rich renderable
 
 from __future__ import annotations
 
-from rich.console import Console, Group
+from rich.console import Group
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
-from rich.columns import Columns
 from rich import box
 
 from portlight.engine.sf_campaign import (
     CampaignState,
-    get_campaign_summary,
 )
 from portlight.engine.crew import (
     CrewMember,
-    CrewRosterState,
-    CrewRole,
     CrewStatus,
     Civilization,
     LoyaltyTier,
     active_crew,
     fit_crew,
-    crew_by_civ,
     get_ship_abilities,
-    get_combat_abilities,
-    get_narrative_hooks,
     calculate_crew_pay,
     cultural_knowledge_level,
     crew_impact_report,
@@ -47,8 +40,6 @@ from portlight.engine.grid_combat import (
     CombatState,
     CombatPhase,
     CombatResult,
-    Combatant,
-    CombatAbility,
     Team,
     Pos,
     TileType,
@@ -59,11 +50,7 @@ from portlight.engine.grid_combat import (
     get_available_abilities,
 )
 from portlight.engine.investigation import (
-    InvestigationState,
-    InvestigationThread,
     ThreadState,
-    Fragment,
-    EvidenceGrade,
     get_journal_view,
     check_delay_consequences,
 )
@@ -230,7 +217,6 @@ def crew_screen(state: CampaignState) -> Panel:
 
 def _crew_card(member: CrewMember, state: CampaignState) -> Panel:
     """Render one crew member with all four contributions visible."""
-    lines = []
 
     # Header: Name, Role, Civilization
     header = Text()
@@ -384,7 +370,7 @@ def after_action_summary(result: CombatResult, state: CampaignState) -> Panel:
                             style="yellow",
                         ))
                     lines.append(Text(
-                        f"               → Combat abilities UNAVAILABLE",
+                        "               → Combat abilities UNAVAILABLE",
                         style=C_DIM,
                     ))
 
@@ -885,9 +871,9 @@ def faction_screen(state: CampaignState) -> Panel:
 
     def get_label(val: int) -> tuple[str, str]:
         label, style = "Neutral", C_DIM
-        for threshold, l, s in breakpoints:
+        for threshold, lbl, s in breakpoints:
             if val >= threshold:
-                label, style = l, s
+                label, style = lbl, s
         return label, style
 
     for faction, standing in sorted(state.reputation.items()):

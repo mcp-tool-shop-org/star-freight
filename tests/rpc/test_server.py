@@ -2,7 +2,6 @@
 
 import io
 import json
-import pytest
 
 from portlight.rpc.server import RpcServer
 from portlight.rpc.protocol import NO_ACTIVE_GAME
@@ -160,7 +159,7 @@ class TestStdioLoop:
         server.run(input_stream=input_stream, output_stream=output_stream)
 
         output_stream.seek(0)
-        lines = [l.strip() for l in output_stream.readlines() if l.strip()]
+        lines = [line.strip() for line in output_stream.readlines() if line.strip()]
         assert len(lines) == 2
 
         ping_resp = json.loads(lines[0])
@@ -189,5 +188,5 @@ class TestStdioLoop:
         server.run(input_stream=input_stream, output_stream=output_stream)
 
         output_stream.seek(0)
-        lines = [l.strip() for l in output_stream.readlines() if l.strip()]
+        lines = [line.strip() for line in output_stream.readlines() if line.strip()]
         assert len(lines) == 2

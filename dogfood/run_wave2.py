@@ -18,12 +18,10 @@ from portlight.engine.playtest import (
     simulate_run,
     generate_synthesis,
     analyze_divergence,
-    RunMetrics,
 )
 from portlight.engine.dogfood_runner import (
     load_scenario,
     run_scenario,
-    compare_baseline_divergence,
 )
 
 SCENARIO_DIR = Path(__file__).parent / "scenarios"

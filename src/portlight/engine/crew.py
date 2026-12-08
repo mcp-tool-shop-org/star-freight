@@ -130,7 +130,7 @@ def can_recruit(
         return f"Crew is full (max {MAX_CREW})."
 
     if any(m.id == crew_id for m in roster.members):
-        return f"Already in your crew."
+        return "Already in your crew."
 
     if crew_id in roster.departed:
         return "They left. They won't come back."

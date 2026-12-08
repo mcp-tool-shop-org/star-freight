@@ -12,6 +12,10 @@ boundaries:
     globs:
       - dogfood/**
     role: code
+  - name: fuzz
+    globs:
+      - fuzz/**
+    role: test
   - name: root
     globs:
       - "*"
