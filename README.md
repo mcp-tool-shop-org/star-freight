@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://github.com/mcp-tool-shop-org/star-freight/actions/workflows/ci.yml"><img src="https://github.com/mcp-tool-shop-org/star-freight/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/mcp-tool-shop-org/star-freight"><img src="https://api.scorecard.dev/projects/github.com/mcp-tool-shop-org/star-freight/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://www.bestpractices.dev/projects/17753"><img src="https://www.bestpractices.dev/projects/17753/badge" alt="OpenSSF Best Practices"></a>
   <img src="https://img.shields.io/badge/license-MIT-yellow" alt="License">
   <a href="https://mcp-tool-shop-org.github.io/star-freight/"><img src="https://img.shields.io/badge/landing_page-live-brightgreen" alt="Landing Page"></a>
 </p>
