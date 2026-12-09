@@ -2,17 +2,25 @@
 
 All notable changes to Star Freight are documented here.
 
-## [1.0.4] - 2026-03-25
+## [1.0.4] - 2026-12-08
 
 ### Added
-- `--version` / `-V` CLI flag
-- Version alignment test
-- SHA-pinned CI actions
+- `--version` / `-V` CLI flag and version alignment tests
+- JSON-RPC server for graphical client bridge (`portlight.rpc`)
+- OpenSSF Scorecard workflow, Dependabot config, `CONTRIBUTING.md`, and OpenSSF Best Practices passing badge
+- Atheris fuzz target (`fuzz/fuzz_star_freight.py`) and fuzz corpus regression tests (`tests/test_fuzz_corpus.py`)
+- Atlas repository map (`atlas/`) checked in CI and Astro 7 site migration
+- Immutable-release draft staging, Cosign keyless signing, and SLSA build provenance in release/publish workflows
+
+### Changed
+- Hardened CI/release/publish workflows with full SHA-pinning, least-privilege permissions, Node 24 action releases, and OIDC Codecov uploads
+- Tightened save-file and RPC input validation during OpenSSF Scorecard Wave 9 hardening
 
 ### Fixed
-- `__version__` in `__init__.py` now matches pyproject.toml (was stuck at 1.0.0)
-- SECURITY.md supported version widened from "1.0.x" to "1.x"
-- CLI app name corrected from "portlight" to "starfreight"
+- `__version__` in `__init__.py` now matches `pyproject.toml` (`1.0.4`)
+- `SECURITY.md` supported version widened from `"1.0.x"` to `"1.x"` and security policy expanded
+- CLI app name corrected from `"portlight"` to `"starfreight"`
+- Resolved `site/` npm audit vulnerabilities (including `devalue` 5.9.3+) and pinned `pypa/gh-action-pypi-publish` to v1.14.3
 
 ## [1.0.0] - 2026-03-24
 
